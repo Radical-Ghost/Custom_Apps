@@ -1,0 +1,55 @@
+#!/bin/bash
+
+ICON_DIR="$HOME/Custom_Apps/Cursor-Switcher/themes"
+EXECS="$HOME/.config/hypr/hyprland/execs.lua"
+
+# Ensure fzf exists
+if ! command -v fzf >/dev/null; then
+    echo "fzf is not installed."
+    exit 1
+fi
+
+# Build theme list
+selection=$(
+find "$ICON_DIR" -mindepth 1 -maxdepth 1 -type d -printf "%f\n" |
+sort |
+fzf \
+    --height=40% \
+    --layout=reverse \
+    --border \
+    --prompt="Cursor Theme > " \
+    --header="Enter = Apply | Esc = Cancel"
+)
+
+[ -z "$selection" ] && exit 0
+
+selected="$selection"
+
+echo "Applying: $selected"
+
+# Apply immediately
+hyprctl setcursor "$selected" 32
+
+# Update execs.lua
+awk -v cursor="$selected" '
+{
+    if ($0 ~ /hyprctl setcursor/) {
+        print "    hl.exec_cmd(\"sleep 2 && hyprctl setcursor " cursor " 32\")"
+        found=1
+    } else {
+        print
+    }
+}
+END {
+    if (!found) {
+        print ""
+        print "    -- Cursor"
+        print "    hl.exec_cmd(\"sleep 2 && hyprctl setcursor " cursor " 32\")"
+    }
+}
+' "$EXECS" > "$EXECS.tmp" && mv "$EXECS.tmp" "$EXECS"
+
+notify-send "Cursor Theme" "Changed to $selected"
+
+echo "Updated startup cursor."
+echo "Done!"
