@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+THEME_DIR="/boot/grub/themes"
+GRUB_CFG="/etc/default/grub"
+
+declare -A THEMES
+
+CURRENT=$(grep '^GRUB_THEME=' "$GRUB_CFG" | cut -d'"' -f2)
+
+while IFS= read -r theme; do
+    rel="${theme#$THEME_DIR/}"
+
+    if [[ "$rel" =~ ^([^/]+)/([^/]+)/theme\.txt$ ]]; then
+        display="${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"
+    elif [[ "$rel" =~ ^([^/]+)/theme\.txt$ ]]; then
+        display="${BASH_REMATCH[1]}"
+    else
+        continue
+    fi
+
+    THEMES["$display"]="$theme"
+done < <(find "$THEME_DIR" -type f -name theme.txt | sort)
+
+choices=()
+
+for name in "${!THEMES[@]}"; do
+    if [[ "${THEMES[$name]}" == "$CURRENT" ]]; then
+        choices+=("★ $name")
+    else
+        choices+=("  $name")
+    fi
+done
+
+IFS=$'\n' choices=($(printf "%s\n" "${choices[@]}" | sort))
+unset IFS
+
+selection=$(
+    printf "%s\n" "${choices[@]}" |
+    fzf \
+        --prompt="GRUB Theme > " \
+        --border \
+        --height=40% \
+        --layout=reverse
+)
+
+[[ -z "$selection" ]] && exit 0
+
+selection="${selection:2}"
+
+NEW="${THEMES[$selection]}"
+
+[[ "$NEW" == "$CURRENT" ]] && exit 0
+
+tmp=$(mktemp)
+cp "$GRUB_CFG" "$tmp"
+
+sed \
+    "s|^GRUB_THEME=.*|GRUB_THEME=\"$NEW\"|" \
+    "$tmp" | sudo tee "$GRUB_CFG" >/dev/null
+
+rm -f "$tmp"
+
+sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null
+
+notify-send "GRUB Theme" "Switched to: $selection"
+
+exit 0

@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+
+set -e
+
+THEMES="$HOME/.local/share/qylock/themes"
+HYPRIDLE="$HOME/.config/hypr/hypridle.conf"
+QYLOCK="$HOME/.local/share/quickshell-lockscreen/lock.sh"
+QYCONFIG="$HOME/.config/qylock/theme"
+
+END4_CMD='hyprctl dispatch '\''hl.dsp.global("quickshell:lock")'\'' & pidof qs quickshell hyprlock || hyprlock'
+QYLOCK_CMD="$QYLOCK"
+
+declare -A MAP
+
+entries=()
+
+############################################
+# End-4
+############################################
+
+entries+=("End-4 Default")
+MAP["End-4 Default"]="__END4__"
+
+############################################
+# Scan themes
+############################################
+
+while IFS= read -r theme; do
+
+    if [[ "$theme" == "clockwork" ]]; then
+        entries+=("Clockwork / Orbital")
+        entries+=("Clockwork / Tape")
+
+        MAP["Clockwork / Orbital"]="clockwork/orbital"
+        MAP["Clockwork / Tape"]="clockwork/tape"
+
+        continue
+    fi
+
+    case "$theme" in
+        Genshin) pretty="Genshin" ;;
+        nier-automata) pretty="NieR: Automata" ;;
+        osu) pretty="osu!" ;;
+        osumania) pretty="osu!mania" ;;
+        windows_7) pretty="Windows 7" ;;
+        R1999_1) pretty="Reverse:1999 I" ;;
+        R1999_2) pretty="Reverse:1999 II" ;;
+        *)
+            pretty=$(echo "$theme" \
+                | sed 's/[-_]/ /g' \
+                | sed -E 's/(^| )([a-z])/\1\u\2/g')
+            ;;
+    esac
+
+    entries+=("$pretty")
+    MAP["$pretty"]="$theme"
+
+done < <(find "$THEMES" -mindepth 1 -maxdepth 1 -type d -printf "%f\n" | sort)
+
+############################################
+# Current theme
+############################################
+
+CURRENT=""
+
+if grep -q "$QYLOCK_CMD" "$HYPRIDLE"; then
+    if [[ -f "$QYCONFIG" ]]; then
+        CURRENT=$(cat "$QYCONFIG")
+    fi
+else
+    CURRENT="__END4__"
+fi
+
+############################################
+# Build menu
+############################################
+
+menu=""
+
+for item in "${entries[@]}"; do
+
+    value="${MAP[$item]}"
+
+    if [[ "$value" == "$CURRENT" ]]; then
+        menu+="✓ $item"$'\n'
+    else
+        menu+="  $item"$'\n'
+    fi
+
+done
+
+selection=$(
+printf "%s" "$menu" |
+fzf \
+    --prompt="Lockscreen > " \
+    --height=45% \
+    --layout=reverse \
+    --border \
+    --header="Enter = Apply | Esc = Cancel" \
+    --pointer="▶" \
+    --marker="✓" \
+    --color="fg+:white"
+)
+
+[[ -z "$selection" ]] && exit 0
+
+selection="${selection:2}"
+
+theme="${MAP[$selection]}"
+
+############################################
+# End-4
+############################################
+
+if [[ "$theme" == "__END4__" ]]; then
+
+    sed -i \
+        "s|^\$lock_cmd =.*|\$lock_cmd = $END4_CMD|" \
+        "$HYPRIDLE"
+
+    systemctl --user restart hypridle
+
+    notify-send \
+        "Lockscreen" \
+        "Switched to End-4"
+
+    exit 0
+fi
+
+############################################
+# Qylock
+############################################
+
+mkdir -p "$(dirname "$QYCONFIG")"
+
+echo "$theme" > "$QYCONFIG"
+
+sed -i \
+    "s|^\$lock_cmd =.*|\$lock_cmd = $QYLOCK_CMD|" \
+    "$HYPRIDLE"
+
+systemctl --user restart hypridle
+
+notify-send \
+    "Lockscreen" \
+    "Switched to $selection"

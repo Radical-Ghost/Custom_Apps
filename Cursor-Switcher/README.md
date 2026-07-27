@@ -1,93 +1,122 @@
 # Cursor Switcher
 
-A small Hyprland cursor-theme picker. It uses `fzf` to choose a cursor theme, applies the choice immediately, and updates your Hyprland startup commands so the selection is restored after login.
+<p align="center">
+  <img src="icon.png" width="128" alt="Cursor Switcher Icon">
+</p>
+
+A small Hyprland cursor-theme picker. It uses `fzf` to choose a cursor theme, applies the selection immediately, and updates your Hyprland environment so the chosen cursor is restored automatically after every login.
+
+---
 
 ## Requirements
 
-- Hyprland, including `hyprctl`
+- Hyprland
+- `hyprctl`
 - [`fzf`](https://github.com/junegunn/fzf)
-- `awk` and `notify-send` (normally supplied by standard Linux packages)
-- A Hyprland startup file at `~/.config/hypr/hyprland/execs.lua`
+- `notify-send`
+- `awk`
+- Cursor themes installed in:
+
+```text
+~/.icons/
+```
+
+- End-4's Lua-based Hyprland configuration (or another configuration using `env.lua`).
+
+---
 
 ## Install
 
-The script currently expects this repository to live at:
+The script expects to live in:
 
 ```text
-~/Custom_Apps/Cursor-Switcher
+~/Custom_Apps/Cursor-Switcher/
 ```
 
-Make the launcher executable if needed:
+Make it executable if necessary:
 
 ```bash
 chmod +x ~/Custom_Apps/Cursor-Switcher/cursor-switch
 ```
 
-Run it directly, or bind it to a Hyprland key:
+Run it directly:
 
 ```bash
 ~/Custom_Apps/Cursor-Switcher/cursor-switch
 ```
 
-Example binding:
+Or bind it in Hyprland:
 
 ```ini
 bind = SUPER, C, exec, ~/Custom_Apps/Cursor-Switcher/cursor-switch
 ```
 
+---
+
 ## Usage
 
-1. Run `cursor-switch`.
-2. Search for a theme with `fzf` and press <kbd>Enter</kbd>.
-3. The script runs `hyprctl setcursor <theme> 32` immediately.
-4. It replaces (or appends) the cursor command in `~/.config/hypr/hyprland/execs.lua` so the theme is applied at startup.
-
-Press <kbd>Esc</kbd> to cancel without changing anything.
-
-## Included themes
-
-- Camellya-Red
-- Camellya-White
-- Cantarella
-- Cartethyia
-- Furina
-- Jinshi
-- Mavuika
-- Phoebe
-- Shorekeeper
-- SpaceCore-Blue
-- SpaceCore-Purple
-- SpaceCore-Red
-- Zani
-
-Each theme includes an `index.theme` file and its cursor files in `themes/<theme>/cursors/`.
-
-## Add a theme
-
-Place an Xcursor-compatible theme under `themes/`:
+1. Launch `cursor-switch`.
+2. Select a cursor theme using `fzf`.
+3. Press <kbd>Enter</kbd>.
+4. The cursor changes immediately.
+5. The selected theme is written to:
 
 ```text
-themes/
-└── MyTheme/
-    ├── index.theme
-    └── cursors/
+~/.config/hypr/hyprland/env.lua
 ```
 
-It will appear automatically the next time you run the picker. The directory name must match the cursor theme name you want Hyprland to apply.
+so it is automatically restored on the next login.
 
-## Customize the paths or size
+Press <kbd>Esc</kbd> to exit without making any changes.
 
-At the top of [`cursor-switch`](./cursor-switch), change these values if your files live elsewhere:
+---
+
+## How it works
+
+The script:
+
+- Reads every cursor theme from:
+
+```text
+~/.icons/
+```
+
+- Applies the selected theme immediately using:
 
 ```bash
-ICON_DIR="$HOME/Custom_Apps/Cursor-Switcher/themes"
-EXECS="$HOME/.config/hypr/hyprland/execs.lua"
+hyprctl setcursor <theme> 32
 ```
 
-The cursor size is currently `32`. Change both occurrences of `32` in the script if you prefer another size.
+- Updates the following entries inside:
+
+```text
+~/.config/hypr/hyprland/env.lua
+```
+
+```lua
+hl.env("XCURSOR_THEME", "Theme")
+hl.env("HYPRCURSOR_THEME", "Theme")
+```
+
+If either entry is missing, it is automatically added.
+
+---
+
+## Customization
+
+If your files are stored elsewhere, edit these variables near the top of the script:
+
+```bash
+ICON_DIR="$HOME/.icons"
+ENV_LUA="$HOME/.config/hypr/hyprland/env.lua"
+```
+
+The cursor size is currently set to **32**. Change both occurrences of `32` in the script to use another size.
+
+---
 
 ## Notes
 
-- The script rewrites only lines in `execs.lua` that contain `hyprctl setcursor`; if none are found, it appends a startup cursor command.
-- It creates `execs.lua.tmp` in the same directory during the update, then atomically moves it into place.
-- Ensure your `execs.lua` is valid Lua before running the script.
+- The script preserves the rest of `env.lua` and only updates the cursor-related `hl.env()` entries.
+- A temporary file (`env.lua.tmp`) is created during the update before replacing the original.
+- Your cursor themes must be valid Xcursor themes installed under `~/.icons`.

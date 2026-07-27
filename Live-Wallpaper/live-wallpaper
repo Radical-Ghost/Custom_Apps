@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+VIDEO_DIR="$HOME/Pictures/Wallpapers/Live"
+MONITOR="eDP-1"
+
+# Ensure required programs exist
+command -v fzf >/dev/null 2>&1 || exit 1
+command -v mpvpaper >/dev/null 2>&1 || exit 1
+
+# Build video list
+videos=()
+while IFS= read -r file; do
+    videos+=("$file")
+done < <(
+    find "$VIDEO_DIR" -maxdepth 1 -type f \
+        \( -iname "*.mp4" -o -iname "*.mkv" -o -iname "*.webm" -o -iname "*.mov" \) \
+        -printf "%f\n" | sort
+)
+
+# Exit if no videos were found
+(( ${#videos[@]} == 0 )) && exit 0
+
+# Select wallpaper
+selection=$(
+    printf '%s\n' "${videos[@]}" |
+    fzf \
+        --prompt="Live Wallpaper > " \
+        --border \
+        --height=40% \
+        --layout=reverse \
+        --header="Enter = Apply | Esc = Cancel"
+)
+
+[[ -z "$selection" ]] && exit 0
+
+VIDEO="$VIDEO_DIR/$selection"
+
+# Stop previous instance
+pkill -x mpvpaper >/dev/null 2>&1 || true
+
+# Start new wallpaper
+nohup mpvpaper -o "no-audio loop" "$MONITOR" "$VIDEO" >/dev/null 2>&1 &
+
+notify-send "Live Wallpaper" "Applied: $selection"
+
+exit 0
