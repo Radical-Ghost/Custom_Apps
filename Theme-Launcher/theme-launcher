@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+selection=$(
+printf "%s\n" \
+    "🖱 Cursor Theme" \
+    "🖼 Live Wallpaper" \
+    "💻 GRUB Theme" \
+    "🔒 Lockscreen" \
+    "🖥 SDDM Theme" |
+fzf \
+    --prompt="Theme Launcher > " \
+    --border \
+    --height=45% \
+    --layout=reverse \
+    --header="Enter = Launch | Esc = Cancel" \
+    --pointer="▶" \
+    --marker="✓"
+)
+
+[[ -z "$selection" ]] && exit 0
+
+case "$selection" in
+    "🖱 Cursor Theme")
+        "$HOME/Custom_Apps/Cursor-Switcher/cursor-switch"
+        ;;
+    "🖼 Live Wallpaper")
+        "$HOME/Custom_Apps/Live-Wallpaper/live-wallpaper"
+        ;;
+    "💻 GRUB Theme")
+        "$HOME/Custom_Apps/Grub-Theme-Switcher/grub-theme-switcher"
+        ;;
+    "🔒 Lockscreen")
+        "$HOME/Custom_Apps/Lockscreen-Selector/select.sh"
+        ;;
+    "🖥 SDDM Theme")
+        "$HOME/.local/share/qylock/sddm.sh"
+        ;;
+esac
+
+exit 0
