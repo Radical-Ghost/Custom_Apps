@@ -1,0 +1,16 @@
+#!/bin/bash
+
+echo "➔ Creating virtual monitor (HEADLESS-1)..."
+hyprctl output create headless "HEADLESS-1" &>/dev/null
+hyprctl keyword monitor "HEADLESS-1, 1920x1080@60, auto, 1"
+
+echo "➔ Cleaning up old Sunshine processes..."
+killall sunshine 2>/dev/null
+sleep 1
+
+echo "➔ Starting Sunshine in the background..."
+# Launch Sunshine, send all output to the void, run in background, and disown it
+sunshine > /dev/null 2>&1 &
+disown
+
+echo "✅ Ready! Open Moonlight on your laptop and connect."

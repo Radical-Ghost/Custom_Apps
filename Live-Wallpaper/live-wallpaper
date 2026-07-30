@@ -3,11 +3,14 @@
 set -euo pipefail
 
 VIDEO_DIR="$HOME/Pictures/Wallpapers/Live"
-MONITOR="eDP-1"
 
 # Ensure required programs exist
 command -v fzf >/dev/null 2>&1 || exit 1
 command -v mpvpaper >/dev/null 2>&1 || exit 1
+command -v hyprctl >/dev/null 2>&1 || exit 1
+
+# Get all connected monitor names
+MONITORS=$(hyprctl monitors -j | jq -r '.[].name' | paste -sd "," -)
 
 # Build video list
 videos=()
@@ -19,10 +22,8 @@ done < <(
         -printf "%f\n" | sort
 )
 
-# Exit if no videos were found
 (( ${#videos[@]} == 0 )) && exit 0
 
-# Select wallpaper
 selection=$(
     printf '%s\n' "${videos[@]}" |
     fzf \
@@ -37,12 +38,12 @@ selection=$(
 
 VIDEO="$VIDEO_DIR/$selection"
 
-# Stop previous instance
+# Stop previous instances
 pkill -x mpvpaper >/dev/null 2>&1 || true
 
-# Start new wallpaper
-nohup mpvpaper -o "no-audio loop" "$MONITOR" "$VIDEO" >/dev/null 2>&1 &
+# Start wallpaper on every monitor
+while read -r monitor; do
+    nohup mpvpaper -o "no-audio loop" "$monitor" "$VIDEO" >/dev/null 2>&1 &
+done < <(hyprctl monitors | awk '/Monitor/{print $2}')
 
 notify-send "Live Wallpaper" "Applied: $selection"
-
-exit 0

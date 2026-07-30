@@ -1,0 +1,33 @@
+#!/bin/bash
+
+echo "➔ Configuring Hyprland virtual monitor (HEADLESS-1)..."
+# Create the virtual screen (errors are hidden if it already exists)
+hyprctl output create headless "HEADLESS-1" &>/dev/null
+
+# Lock it to 1080p, 60fps, and place it automatically as an extended screen
+hyprctl keyword monitor "HEADLESS-1, 1920x1080@60, auto, 1"
+
+echo "➔ Configuring Sunshine..."
+CONF_FILE="$HOME/.config/sunshine/sunshine.conf"
+mkdir -p "$(dirname "$CONF_FILE")"
+touch "$CONF_FILE"
+
+# Wipe old conflicting settings
+sed -i '/output_name/d' "$CONF_FILE"
+sed -i '/stream_audio/d' "$CONF_FILE"
+sed -i '/max_bitrate/d' "$CONF_FILE"
+
+# Inject the exact settings needed for the extended display
+echo "output_name = HEADLESS-1" >> "$CONF_FILE"
+echo "stream_audio = disabled" >> "$CONF_FILE"
+echo "max_bitrate = 0" >> "$CONF_FILE"
+
+echo "➔ Restarting Sunshine..."
+# Nuke any existing Sunshine processes holding onto the old screen
+killall sunshine 2>/dev/null
+sleep 1
+
+# Launch Sunshine in the background so you can close the terminal
+nohup sunshine > /dev/null 2>&1 &
+
+echo "✅ Setup complete! You can now open Moonlight on your laptop and connect."

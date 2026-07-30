@@ -1,0 +1,9 @@
+#!/bin/bash
+
+echo "➔ Killing Sunshine background processes..."
+killall sunshine 2>/dev/null
+
+echo "➔ Removing virtual monitor (HEADLESS-1)..."
+hyprctl output remove HEADLESS-1 &>/dev/null
+
+echo "✅ Dual monitor setup completely shut down."
